@@ -67,7 +67,7 @@ export default function RegisterPage() {
     }
   };
 
-  // 🎨 STYLES MIS À JOUR : On utilise les variables du thème pour que ça bascule automatiquement
+  
   const textFieldStyles = {
     '& .MuiOutlinedInput-root': {
       backgroundColor: 'background.default', // S'adapte au thème
@@ -86,7 +86,7 @@ export default function RegisterPage() {
   return (
     <Box sx={{ 
       minHeight: '100vh', 
-      bgcolor: 'background.default', // 👈 FOND DYNAMIQUE
+      bgcolor: 'background.default', 
       display: 'flex', 
       alignItems: 'center', 
       justifyContent: 'center', 
@@ -98,9 +98,9 @@ export default function RegisterPage() {
         sx={{ 
           width: '100%', 
           maxWidth: 400, 
-          bgcolor: 'background.paper', // 👈 CARTE DYNAMIQUE
+          bgcolor: 'background.paper', 
           border: 1,
-          borderColor: 'divider', // 👈 BORDURE DYNAMIQUE
+          borderColor: 'divider', 
           borderRadius: 4, 
           p: 4,
           animation: 'fadeIn 0.4s ease-out'

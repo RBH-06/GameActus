@@ -7,7 +7,7 @@ import PersonIcon from '@mui/icons-material/PersonOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 import LightModeIcon from '@mui/icons-material/LightModeOutlined';
 import DarkModeIcon from '@mui/icons-material/DarkModeOutlined';
-import Link from 'next/link';
+import Link from 'next/link'; // Import nécessaire pour Next.js Link
 
 // Import de ta nouvelle barre de recherche magique
 import GameSearchBar from './GameSearchBar';
@@ -21,6 +21,7 @@ export default function Navbar() {
   const { toggleColorMode } = useColorMode();
   const isDarkMode = theme.palette.mode === 'dark';
 
+  // On garde ces listes car le menu mobile (burger) s'en sert toujours
   const menuItems = ['ACCUEIL', 'JEUX', 'ACTU GAMING', 'BONS PLANS', 'VIDÉOS', 'FORUMS'];
   const platforms = ['PC', 'PS5', 'Xbox Series', 'Switch', 'PS4', 'One', 'Android', 'iOS'];
 
@@ -34,18 +35,26 @@ export default function Navbar() {
             <MenuIcon fontSize="medium" />
           </IconButton>
 
-          <Typography component={Link} href="/" variant="h5" sx={{ fontWeight: 900, color: 'text.primary', textDecoration: 'none', letterSpacing: -1, ml: 1 }}>
+          {/* 👈 MODIFICATION ICI : On transforme la Typography en lien Next.js */}
+          <Typography 
+            component={Link} // MUI se comporte comme Next.js Link
+            href="/" // Cible du lien
+            variant="h5" 
+            sx={{ 
+              fontWeight: 900, 
+              color: 'text.primary', 
+              textDecoration: 'none', // Supprime le soulignement du lien
+              letterSpacing: -1, 
+              ml: 1,
+              '&:hover': { opacity: 0.8 } // Effet visuel au survol (optionnel)
+            }}
+          >
             GAME<span style={{ color: theme.palette.primary.main }}>ACTUS</span>
           </Typography>
         </Box>
 
-        <Box sx={{ display: { xs: 'none', md: 'flex' }, gap: 2 }}>
-          {menuItems.slice(1).map((item) => (
-            <Button key={item} component={Link} href={item === 'JEUX' ? '/games' : '/'} sx={{ color: 'text.secondary', fontWeight: 700, fontSize: '0.85rem', '&:hover': { color: 'primary.main' } }}>
-              {item}
-            </Button>
-          ))}
-        </Box>
+        {/* L'espaceur invisible qui repousse la droite */}
+        <Box sx={{ flexGrow: 1 }} />
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1, sm: 2 } }}>
           
@@ -53,7 +62,7 @@ export default function Navbar() {
             {isDarkMode ? <LightModeIcon /> : <DarkModeIcon />}
           </IconButton>
 
-          {/* 👈 C'EST ICI QUE TOUT CHANGE : On intègre GameSearchBar */}
+          {/* Ta GameSearchBar */}
           <Box sx={{ display: { xs: 'none', sm: 'block' }, width: '250px' }}>
             <GameSearchBar />
           </Box>
@@ -64,7 +73,7 @@ export default function Navbar() {
         </Box>
       </Container>
 
-      {/* SOUS BARRE PLATEFORMES */}
+      {/* SOUS BARRE PLATEFORMES (Reste inchangé) */}
       <Box sx={{ bgcolor: 'background.default', borderTop: 1, borderColor: 'divider', py: 1, transition: 'all 0.3s ease' }}>
         <Container maxWidth="xl" sx={{ display: 'flex', gap: 2.5, overflowX: 'auto', '&::-webkit-scrollbar': { display: 'none' } }}>
           {platforms.map((plat) => (
@@ -75,7 +84,7 @@ export default function Navbar() {
         </Container>
       </Box>
 
-      {/* MENU BURGER */}
+      {/* MENU BURGER (Reste inchangé) */}
       {isMenuOpen && (
         <Box onClick={() => setIsMenuOpen(false)} sx={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', bgcolor: 'rgba(0,0,0,0.5)', zIndex: 1200, display: 'flex' }}>
           <Box onClick={(e) => e.stopPropagation()} sx={{ width: 280, bgcolor: 'background.paper', height: '100%', borderRight: 1, borderColor: 'divider', display: 'flex', flexDirection: 'column' }}>

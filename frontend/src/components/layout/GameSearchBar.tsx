@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { Box, InputBase, Paper, Typography, CircularProgress, ClickAwayListener } from '@mui/material';
+import { Box, InputBase, Paper, Typography, CircularProgress, ClickAwayListener, useTheme } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 
 interface PlatformInfo {
@@ -24,6 +24,10 @@ export default function GameSearchBar() {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
+  // 1. On récupère le thème pour gérer l'affichage dynamique
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+
   // Effet pour gérer la recherche en temps réel avec un système de "debounce"
   useEffect(() => {
     if (query.trim().length < 2) {
@@ -37,15 +41,13 @@ export default function GameSearchBar() {
 
     const delayDebounceFn = setTimeout(async () => {
       try {
-        // 👈 C'EST ICI QUE TOUT EST RÉGLÉ : On appelle la route /search avec ?q=
         const res = await fetch(`http://localhost:5000/api/games/search?q=${encodeURIComponent(query)}`);
         
         if (res.ok) {
           const data = await res.json();
-          // S'adapte aux différents formats de retour d'API possibles
           const gamesArray = data.results || data.data || data;
           if (Array.isArray(gamesArray)) {
-            setResults(gamesArray.slice(0, 6)); // On limite à 6 résultats visibles pour correspondre à la capture
+            setResults(gamesArray.slice(0, 6)); // On limite à 6 résultats
           }
         }
       } catch (error) {
@@ -53,7 +55,7 @@ export default function GameSearchBar() {
       } finally {
         setLoading(false);
       }
-    }, 300); // Attend 300ms après la dernière lettre tapée avant de lancer la requête
+    }, 300);
 
     return () => clearTimeout(delayDebounceFn);
   }, [query]);
@@ -73,8 +75,11 @@ export default function GameSearchBar() {
           sx={{
             display: 'flex',
             alignItems: 'center',
-            bgcolor: '#0f172a',
-            border: isOpen ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.15)',
+            // Couleurs dynamiques selon le thème
+            bgcolor: isDark ? '#0f172a' : '#f1f5f9',
+            border: isOpen 
+              ? '1px solid #38bdf8' 
+              : `1px solid ${isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)'}`,
             borderRadius: '4px',
             px: 2,
             py: 0.5,
@@ -82,7 +87,7 @@ export default function GameSearchBar() {
             boxShadow: isOpen ? '0 0 10px rgba(56, 189, 248, 0.2)' : 'none',
           }}
         >
-          <SearchIcon sx={{ color: 'rgba(255,255,255,0.4)', mr: 1, fontSize: 20 }} />
+          <SearchIcon sx={{ color: isDark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.4)', mr: 1, fontSize: 20 }} />
           <InputBase
             placeholder="Rechercher un jeu..."
             value={query}
@@ -90,11 +95,11 @@ export default function GameSearchBar() {
             onFocus={() => query.trim().length >= 2 && setIsOpen(true)}
             fullWidth
             sx={{
-              color: '#fff',
+              color: isDark ? '#fff' : '#0f172a',
               fontSize: '14px',
               fontFamily: 'sans-serif',
               '& .MuiInputBase-input::placeholder': {
-                color: 'rgba(255,255,255,0.4)',
+                color: isDark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.4)',
                 opacity: 1,
               },
             }}
@@ -104,50 +109,50 @@ export default function GameSearchBar() {
           <Box
             onClick={() => query.trim() && setIsOpen(true)}
             sx={{
-              bgcolor: '#38bdf8',
-              color: '#0a0e17',
+              bgcolor: 'primary.main',
+              color: 'white',        
               px: 1.5,
-              py: 0.2,
+              py: 0.4, 
               borderRadius: '3px',
               fontSize: '11px',
               fontWeight: 'bold',
               cursor: 'pointer',
               ml: 1,
               userSelect: 'none',
-              '&:hover': { bgcolor: '#0ea5e9' }
+              transition: 'background-color 0.2s',
+              '&:hover': { bgcolor: '#0059b3' } 
             }}
           >
             OK
           </Box>
-        </Box>
+        </Box> {/* 👈 LA BALISE MANQUANTE ÉTAIT ICI ! */}
 
-        {/* Menu Déroulant des Résultats (Style JV.COM) */}
+        {/* Menu Déroulant des Résultats */}
         {isOpen && (results.length > 0 || !loading) && (
           <Paper
             ref={dropdownRef}
-            elevation={10}
+            elevation={isDark ? 10 : 4}
             sx={{
               position: 'absolute',
               top: 'calc(100% + 5px)',
               left: 0,
               right: 0,
-              bgcolor: '#11151c',
-              border: '1px solid rgba(255,255,255,0.1)',
+              // Fond dynamique de la liste déroulante
+              bgcolor: isDark ? '#11151c' : '#ffffff',
+              border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`,
               borderRadius: '6px',
               maxHeight: '380px',
               overflowY: 'auto',
               zIndex: 9999,
-              boxShadow: '0 10px 25px rgba(0,0,0,0.6)',
-              // Design de la Scrollbar fine comme sur la capture
+              boxShadow: isDark ? '0 10px 25px rgba(0,0,0,0.6)' : '0 10px 25px rgba(0,0,0,0.1)',
               '&::-webkit-scrollbar': { width: '6px' },
-              '&::-webkit-scrollbar-track': { background: 'rgba(0,0,0,0.2)' },
-              '&::-webkit-scrollbar-thumb': { background: 'rgba(255,255,255,0.15)', borderRadius: '10px' },
+              '&::-webkit-scrollbar-track': { background: isDark ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.05)' },
+              '&::-webkit-scrollbar-thumb': { background: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)', borderRadius: '10px' },
               '&::-webkit-scrollbar-thumb:hover': { background: '#38bdf8' },
             }}
           >
             {results.length > 0 ? (
               results.map((game) => {
-                // Formate la liste des plateformes : ex "Jeu - PC, PS5, Xbox Series"
                 const platformList = game.platforms
                   ? game.platforms.map((p) => p.platform.name).join(', ')
                   : 'Multiplateforme';
@@ -162,10 +167,10 @@ export default function GameSearchBar() {
                       gap: 2,
                       p: 1.5,
                       cursor: 'pointer',
-                      borderBottom: '1px solid rgba(255,255,255,0.03)',
+                      borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)'}`,
                       transition: 'background-color 0.15s ease',
                       '&:hover': {
-                        bgcolor: 'rgba(255, 255, 255, 0.05)',
+                        bgcolor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)',
                       },
                     }}
                   >
@@ -179,7 +184,7 @@ export default function GameSearchBar() {
                         height: 44,
                         objectFit: 'cover',
                         borderRadius: '4px',
-                        bgcolor: 'rgba(255,255,255,0.05)'
+                        bgcolor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'
                       }}
                     />
 
@@ -189,7 +194,7 @@ export default function GameSearchBar() {
                         variant="body1"
                         noWrap
                         sx={{
-                          color: '#fff',
+                          color: isDark ? '#fff' : '#0f172a',
                           fontWeight: 600,
                           fontSize: '14px',
                           lineHeight: '1.2',
@@ -202,7 +207,7 @@ export default function GameSearchBar() {
                         variant="caption"
                         noWrap
                         sx={{
-                          color: 'rgba(148, 163, 184, 0.7)',
+                          color: isDark ? 'rgba(148, 163, 184, 0.7)' : '#475569',
                           fontSize: '11px',
                           display: 'block',
                           mt: 0.5,
@@ -218,7 +223,7 @@ export default function GameSearchBar() {
             ) : (
               // Cas où aucun résultat n'est retourné par l'API
               <Box sx={{ p: 3, textAlign: 'center' }}>
-                <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.4)' }}>
+                <Typography variant="body2" sx={{ color: isDark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.5)' }}>
                   Aucun jeu ne correspond à votre recherche.
                 </Typography>
               </Box>

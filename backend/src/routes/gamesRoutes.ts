@@ -1,27 +1,37 @@
 import express from 'express';
+import { addReview, getGameReviews } from '../controllers/reviewController';
+import { authMiddleware } from '../middlewares/authMiddleware';
 
 const router = express.Router();
 
+// ==========================================
+// 1. ROUTES POUR LES AVIS (REVIEWS)
+// ==========================================
+
+// Récupérer les avis d'un jeu (Accessible par tout le monde)
+router.get('/:gameId/reviews', getGameReviews);
+
+// Ajouter un avis (Seulement pour les utilisateurs connectés)
+router.post('/reviews', authMiddleware, addReview);
+
+
+// ==========================================
+// 2. ROUTE EXISTANTE : LISTE & RECHERCHE DE JEUX (RAWG)
+// ==========================================
 router.get('/', async (req, res) => {
   try {
     const RAWG_API_KEY = process.env.RAWG_API_KEY; 
-    
-    // 👈 NOUVEAU : On récupère le paramètre "search" de l'URL s'il existe
     const searchQuery = req.query.search; 
     
     if (!RAWG_API_KEY) {
       return res.status(500).json({ error: "Clé API RAWG manquante dans le fichier .env" });
     }
 
-    // 👈 NOUVEAU : On construit l'URL de base
     let apiUrl = `https://api.rawg.io/api/games?key=${RAWG_API_KEY}&page_size=10`;
 
-    // 👈 NOUVEAU : Si on fait une recherche, on ajoute le mot à l'URL
     if (searchQuery) {
-      // On ajoute la recherche
       apiUrl += `&search=${encodeURIComponent(String(searchQuery))}`;
     } else {
-      // Si aucune recherche, on garde ton comportement par défaut (les tendances)
       apiUrl += `&ordering=-added`;
     }
 
@@ -32,8 +42,6 @@ router.get('/', async (req, res) => {
     }
 
     const data = await response.json();
-    
-    // On renvoie les données au frontend
     res.status(200).json(data);
 
   } catch (error) {
@@ -42,8 +50,9 @@ router.get('/', async (req, res) => {
   }
 });
 
+
 // ==========================================
-// 2. ROUTE EXISTANTE : DÉTAILS D'UN JEU
+// 3. ROUTE EXISTANTE : DÉTAILS D'UN JEU (RAWG)
 // ==========================================
 router.get('/:id', async (req, res) => {
   try {
@@ -54,7 +63,6 @@ router.get('/:id', async (req, res) => {
       return res.status(500).json({ error: "Clé API RAWG manquante dans le fichier .env" });
     }
 
-    // On récupère les détails d'un jeu précis via son ID
     const response = await fetch(`https://api.rawg.io/api/games/${id}?key=${RAWG_API_KEY}`);
     
     if (!response.ok) {
