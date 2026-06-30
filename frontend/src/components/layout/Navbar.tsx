@@ -7,11 +7,11 @@ import PersonIcon from '@mui/icons-material/PersonOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 import LightModeIcon from '@mui/icons-material/LightModeOutlined';
 import DarkModeIcon from '@mui/icons-material/DarkModeOutlined';
-import Link from 'next/link'; // Import nécessaire pour Next.js Link
+import Link from 'next/link'; 
 
-// Import de ta nouvelle barre de recherche magique
 import GameSearchBar from './GameSearchBar';
 import { useColorMode } from '@/theme/ThemeContextProvider';
+import { useAuth } from '@/components/AuthContext'; 
 
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -20,6 +20,9 @@ export default function Navbar() {
   const theme = useTheme();
   const { toggleColorMode } = useColorMode();
   const isDarkMode = theme.palette.mode === 'dark';
+
+  // 2. On récupère l'état et la fonction de déconnexion
+  const { isAuthenticated, logout } = useAuth(); 
 
   // On garde ces listes car le menu mobile (burger) s'en sert toujours
   const menuItems = ['ACCUEIL', 'JEUX', 'ACTU GAMING', 'BONS PLANS', 'VIDÉOS', 'FORUMS'];
@@ -35,18 +38,17 @@ export default function Navbar() {
             <MenuIcon fontSize="medium" />
           </IconButton>
 
-          {/* 👈 MODIFICATION ICI : On transforme la Typography en lien Next.js */}
           <Typography 
-            component={Link} // MUI se comporte comme Next.js Link
-            href="/" // Cible du lien
+            component={Link} 
+            href="/" 
             variant="h5" 
             sx={{ 
               fontWeight: 900, 
               color: 'text.primary', 
-              textDecoration: 'none', // Supprime le soulignement du lien
+              textDecoration: 'none', 
               letterSpacing: -1, 
               ml: 1,
-              '&:hover': { opacity: 0.8 } // Effet visuel au survol (optionnel)
+              '&:hover': { opacity: 0.8 } 
             }}
           >
             GAME<span style={{ color: theme.palette.primary.main }}>ACTUS</span>
@@ -62,18 +64,50 @@ export default function Navbar() {
             {isDarkMode ? <LightModeIcon /> : <DarkModeIcon />}
           </IconButton>
 
-          {/* Ta GameSearchBar */}
           <Box sx={{ display: { xs: 'none', sm: 'block' }, width: '250px' }}>
             <GameSearchBar />
           </Box>
           
-          <Button component={Link} href="/login" startIcon={<PersonIcon />} sx={{ color: 'white', fontWeight: 600, textTransform: 'none', bgcolor: 'primary.main', px: 2, borderRadius: 2, '&:hover': { bgcolor: '#0059b3' } }}>
-            Connexion
-          </Button>
+          {/*  3. Rendu conditionnel du bouton Connexion / Déconnexion */}
+          {isAuthenticated ? (
+            <Button 
+              onClick={logout} 
+              startIcon={<PersonIcon />} 
+              sx={{ 
+                color: 'white', 
+                fontWeight: 600, 
+                textTransform: 'none', 
+                bgcolor: '#d32f2f', // Rouge pour bien marquer l'action de déconnexion
+                px: 2, 
+                borderRadius: 2, 
+                '&:hover': { bgcolor: '#b71c1c' } 
+              }}
+            >
+              Déconnexion
+            </Button>
+          ) : (
+            <Button 
+              component={Link} 
+              href="/login" 
+              startIcon={<PersonIcon />} 
+              sx={{ 
+                color: 'white', 
+                fontWeight: 600, 
+                textTransform: 'none', 
+                bgcolor: 'primary.main', 
+                px: 2, 
+                borderRadius: 2, 
+                '&:hover': { bgcolor: '#0059b3' } 
+              }}
+            >
+              Connexion
+            </Button>
+          )}
+
         </Box>
       </Container>
 
-      {/* SOUS BARRE PLATEFORMES (Reste inchangé) */}
+      {/* SOUS BARRE PLATEFORMES */}
       <Box sx={{ bgcolor: 'background.default', borderTop: 1, borderColor: 'divider', py: 1, transition: 'all 0.3s ease' }}>
         <Container maxWidth="xl" sx={{ display: 'flex', gap: 2.5, overflowX: 'auto', '&::-webkit-scrollbar': { display: 'none' } }}>
           {platforms.map((plat) => (
@@ -84,7 +118,7 @@ export default function Navbar() {
         </Container>
       </Box>
 
-      {/* MENU BURGER (Reste inchangé) */}
+      {/* MENU BURGER */}
       {isMenuOpen && (
         <Box onClick={() => setIsMenuOpen(false)} sx={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', bgcolor: 'rgba(0,0,0,0.5)', zIndex: 1200, display: 'flex' }}>
           <Box onClick={(e) => e.stopPropagation()} sx={{ width: 280, bgcolor: 'background.paper', height: '100%', borderRight: 1, borderColor: 'divider', display: 'flex', flexDirection: 'column' }}>

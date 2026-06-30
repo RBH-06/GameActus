@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import pool from '../config/db';
+import { v4 as uuidv4 } from 'uuid'; 
 
 export const register = async (req: Request, res: Response) => {
     // 1. On récupère les infos envoyées par le frontend
@@ -14,23 +15,25 @@ export const register = async (req: Request, res: Response) => {
         // 3. On hache le mot de passe !
         const hashedPassword = await bcrypt.hash(password, saltRounds);
 
-        // 4. On insère le mot de passe HACHÉ dans la base de données
-        const query = 'INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)';
-        
-        // On récupère le résultat de l'insertion pour avoir l'ID du nouvel utilisateur
-        const [result]: any = await pool.query(query, [username, email, hashedPassword]);
-        const newUserId = result.insertId; // C'est l'ID généré par MySQL (Auto Increment)
+        // On génère l'UUID unique pour ce nouvel utilisateur
+        const userId = uuidv4();
 
-        // 5. On fabrique le fameux bracelet VIP (JWT)
+        // On insère l'ID généré en plus des autres infos
+        const query = 'INSERT INTO users (id, username, email, password_hash) VALUES (?, ?, ?, ?)';
+        
+        // On exécute la requête avec le userId en premier paramètre
+        await pool.query(query, [userId, username, email, hashedPassword]);
+
+        // 6. On fabrique le fameux bracelet VIP (JWT)
         const token = jwt.sign(
-            { userId: newUserId }, // On glisse l'ID de l'utilisateur dans le token
+            { userId: userId }, 
             process.env.JWT_SECRET as string, // La clé secrète de ton fichier .env
             { expiresIn: '24h' } // Le token expire dans 24 heures
         );
 
-        // 6. On renvoie le message de succès ET le token au frontend
+        // 7. On renvoie le message de succès ET le token au frontend
         res.status(201).json({ 
-            message: 'Utilisateur créé avec succès ! 🎉',
+            message: 'Utilisateur créé avec succès ! ',
             token: token 
         });
 
@@ -55,7 +58,7 @@ export const login = async (req: Request, res: Response) => {
         }
 
         // 3. On compare le mot de passe tapé (en clair) avec celui de la BDD (haché)
-        const isPasswordValid = await bcrypt.compare(password, user.password_hash); // ⚠️ Adapte 'password_hash' selon le nom de ta colonne
+        const isPasswordValid = await bcrypt.compare(password, user.password_hash);
 
         if (!isPasswordValid) {
             return res.status(401).json({ error: 'Email ou mot de passe incorrect' });
@@ -63,7 +66,7 @@ export const login = async (req: Request, res: Response) => {
 
         // 4. Les identifiants sont bons ! On fabrique le JWT
         const token = jwt.sign(
-            { userId: user.id }, 
+            { userId: user.id }, // L'ID ici est déjà l'UUID stocké en BDD
             process.env.JWT_SECRET as string, 
             { expiresIn: '24h' }
         );

@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation'; 
+import { useAuth } from '@/components/AuthContext'; 
 import { 
   Box, 
   Paper, 
@@ -22,6 +24,9 @@ import {
 } from '@mui/icons-material';
 
 export default function LoginPage() {
+  const router = useRouter(); 
+  const { login } = useAuth(); // 👈 NOUVEAU : Récupération de la fonction login
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -37,7 +42,6 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      // Appel à ton API de connexion (Backend)
       const response = await fetch('http://localhost:5000/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -50,8 +54,15 @@ export default function LoginPage() {
 
       setSuccess('Connexion réussie ! Redirection...');
       
-      // Ici, tu pourras stocker le token JWT (ex: localStorage.setItem('token', data.token))
-      // Puis rediriger vers la page d'accueil ou le profil
+      // 👈 NOUVEAU : Utilisation du contexte plutôt que localStorage manuel
+      if (data.token) {
+        login(data.token); 
+      }
+      
+      setTimeout(() => {
+        router.push('/');
+      }, 1500);
+
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -59,15 +70,14 @@ export default function LoginPage() {
     }
   };
 
-  // 🎨 STYLES MIS À JOUR : On utilise les variables du thème
   const textFieldStyles = {
     '& .MuiOutlinedInput-root': {
-      backgroundColor: 'background.default', // S'adapte au thème
+      backgroundColor: 'background.default',
       borderRadius: '12px',
-      color: 'text.primary', // Noir ou Blanc selon le thème
+      color: 'text.primary',
       transition: 'all 0.2s ease-in-out',
       '& fieldset': { borderColor: 'divider' },
-      '&:hover fieldset': { borderColor: 'primary.main' }, // Devient bleu au survol
+      '&:hover fieldset': { borderColor: 'primary.main' },
       '&.Mui-focused fieldset': { borderColor: 'primary.main', borderWidth: '2px' },
       '&.Mui-focused': { backgroundColor: 'background.paper' }
     },
@@ -78,7 +88,7 @@ export default function LoginPage() {
   return (
     <Box sx={{ 
       minHeight: '100vh', 
-      bgcolor: 'background.default', // 👈 FOND DYNAMIQUE
+      bgcolor: 'background.default', 
       display: 'flex', 
       alignItems: 'center', 
       justifyContent: 'center', 
@@ -90,20 +100,19 @@ export default function LoginPage() {
         sx={{ 
           width: '100%', 
           maxWidth: 400, 
-          bgcolor: 'background.paper', // 👈 CARTE DYNAMIQUE
+          bgcolor: 'background.paper', 
           border: 1, 
-          borderColor: 'divider', // 👈 BORDURE DYNAMIQUE
+          borderColor: 'divider', 
           borderRadius: 4, 
           p: 4,
           animation: 'fadeIn 0.4s ease-out'
         }}
       >
-        {/* En-tête de l'application */}
         <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mb: 4 }}>
           <Box sx={{ 
             width: 56, 
             height: 56, 
-            bgcolor: 'action.hover', // S'adapte discrètement
+            bgcolor: 'action.hover', 
             borderRadius: '50%', 
             display: 'flex', 
             alignItems: 'center', 
@@ -114,7 +123,7 @@ export default function LoginPage() {
             transition: 'transform 0.3s',
             '&:hover': { transform: 'scale(1.1) rotate(-6deg)' }
           }}>
-            <SportsEsportsIcon sx={{ color: 'primary.main', fontSize: 32 }} /> {/* 👈 BLEU GLOBAL */}
+            <SportsEsportsIcon sx={{ color: 'primary.main', fontSize: 32 }} />
           </Box>
           <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 600 }}>
             Bon retour !
@@ -124,7 +133,6 @@ export default function LoginPage() {
           </Typography>
         </Box>
 
-        {/* Alertes de retour API */}
         {error && (
           <Alert severity="error" sx={{ mb: 3, borderRadius: 2, animation: 'shake 0.4s ease-in-out' }}>
             {error}
@@ -136,10 +144,8 @@ export default function LoginPage() {
           </Alert>
         )}
 
-        {/* Formulaire de Connexion */}
         <Box component="form" onSubmit={handleSubmit} noValidate sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
           
-          {/* Email */}
           <Box sx={{ transition: 'transform 0.2s ease-out', transform: focusedField === 'email' ? 'scale(1.02)' : 'scale(1)' }}>
             <TextField
               required
@@ -162,7 +168,6 @@ export default function LoginPage() {
             />
           </Box>
 
-          {/* Mot de passe */}
           <Box sx={{ transition: 'transform 0.2s ease-out', transform: focusedField === 'password' ? 'scale(1.02)' : 'scale(1)' }}>
             <TextField
               required
@@ -196,7 +201,6 @@ export default function LoginPage() {
             />
           </Box>
 
-          {/* Bouton de validation */}
           <Button
             type="submit"
             fullWidth
@@ -206,7 +210,7 @@ export default function LoginPage() {
               mt: 1,
               py: 1.5,
               borderRadius: '12px',
-              bgcolor: 'primary.main', // 👈 UTILISE LE BLEU GLOBAL
+              bgcolor: 'primary.main',
               textTransform: 'none',
               fontSize: '1rem',
               fontWeight: 600,
@@ -227,14 +231,12 @@ export default function LoginPage() {
           </Button>
         </Box>
 
-        {/* Lien vers l'inscription */}
         <Typography variant="body2" align="center" sx={{ mt: 3, color: 'text.secondary' }}>
           Pas encore de compte ?{' '}
           <Link href="/register" underline="hover" sx={{ color: 'primary.main', fontWeight: 600 }}>
             Créer un compte
           </Link>
         </Typography>
-
       </Paper>
 
       <style jsx global>{`

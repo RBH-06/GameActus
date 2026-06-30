@@ -15,6 +15,7 @@ export const authMiddleware = (req: Request, res: Response, next: NextFunction):
   try {
     // 3. On vérifie que le token est valide et qu'il n'a pas été falsifié
     const decoded = jwt.verify(token, process.env.JWT_SECRET as string);
+    console.log("Contenu du token décodé :", decoded);
     
     // 4. On attache les infos de l'utilisateur (comme son ID) à la requête
     (req as any).user = decoded;

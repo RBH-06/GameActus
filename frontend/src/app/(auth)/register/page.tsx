@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation'; 
 import { 
   Box, 
   Paper, 
@@ -23,6 +24,7 @@ import {
 } from '@mui/icons-material';
 
 export default function RegisterPage() {
+  const router = useRouter(); 
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -54,10 +56,16 @@ export default function RegisterPage() {
 
       if (!response.ok) throw new Error(data.error || 'Une erreur est survenue.');
 
-      setSuccess(data.message);
+      setSuccess(data.message + " Redirection vers la connexion...");
       setUsername('');
       setEmail('');
       setPassword('');
+
+      // 👈 Redirection vers la page login après 2 secondes
+      setTimeout(() => {
+        router.push('/login');
+      }, 2000);
+
     } catch (err: any) {
       console.error("❌ [FRONTEND] 5. Erreur attrapée par le catch :", err);
       setError(err.message);
@@ -67,15 +75,14 @@ export default function RegisterPage() {
     }
   };
 
-  
   const textFieldStyles = {
     '& .MuiOutlinedInput-root': {
-      backgroundColor: 'background.default', // S'adapte au thème
+      backgroundColor: 'background.default',
       borderRadius: '12px',
-      color: 'text.primary', // Noir ou Blanc selon le thème
+      color: 'text.primary',
       transition: 'all 0.2s ease-in-out',
       '& fieldset': { borderColor: 'divider' }, 
-      '&:hover fieldset': { borderColor: 'primary.main' }, // Devient bleu au survol
+      '&:hover fieldset': { borderColor: 'primary.main' },
       '&.Mui-focused fieldset': { borderColor: 'primary.main', borderWidth: '2px' },
       '&.Mui-focused': { backgroundColor: 'background.paper' }
     },
@@ -111,7 +118,7 @@ export default function RegisterPage() {
           <Box sx={{ 
             width: 56, 
             height: 56, 
-            bgcolor: 'action.hover', // S'adapte discrètement
+            bgcolor: 'action.hover', 
             borderRadius: '50%', 
             display: 'flex', 
             alignItems: 'center', 
@@ -122,7 +129,7 @@ export default function RegisterPage() {
             transition: 'transform 0.3s',
             '&:hover': { transform: 'scale(1.1) rotate(6deg)' }
           }}>
-            <SportsEsportsIcon sx={{ color: 'primary.main', fontSize: 32 }} /> {/* 👈 BLEU GLOBAL */}
+            <SportsEsportsIcon sx={{ color: 'primary.main', fontSize: 32 }} />
           </Box>
           <Typography variant="h5" sx={{ color: 'text.primary', fontWeight: 600 }}>
             Créer un compte
@@ -235,7 +242,7 @@ export default function RegisterPage() {
               mt: 1,
               py: 1.5,
               borderRadius: '12px',
-              bgcolor: 'primary.main', // 👈 UTILISE LE BLEU GLOBAL
+              bgcolor: 'primary.main', 
               textTransform: 'none',
               fontSize: '1rem',
               fontWeight: 600,
@@ -263,7 +270,6 @@ export default function RegisterPage() {
             Se connecter
           </Link>
         </Typography>
-
       </Paper>
 
       <style jsx global>{`

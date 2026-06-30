@@ -6,8 +6,8 @@ import axios from 'axios';
 import authRoutes from './routes/authRoutes';
 import newsRoutes from './routes/newsRoutes'; 
 import pool from './config/db'; 
-import { getGameReviews, addReview } from './controllers/reviewController'; // 👈 On importe tes fonctions propres !
-
+import { getGameReviews, addReview } from './controllers/reviewController'; 
+import { authMiddleware } from './middlewares/authMiddleware'; 
 dotenv.config();
 
 const app = express();
@@ -24,7 +24,7 @@ app.get('/', (req: Request, res: Response) => {
 });
 
 // =====================================================================
-// 🔥 ROUTE : Obtenir la liste des jeux (tendances/à la une)
+// ROUTE : Obtenir la liste des jeux (tendances/à la une)
 // =====================================================================
 app.get('/api/games', async (req: Request, res: Response): Promise<any> => {
     try {
@@ -46,7 +46,7 @@ app.get('/api/games', async (req: Request, res: Response): Promise<any> => {
 });
 
 // =====================================================================
-// 🔍 ROUTE DE RECHERCHE : Recherche de jeux sur RAWG
+// ROUTE DE RECHERCHE : Recherche de jeux sur RAWG
 // =====================================================================
 app.get('/api/games/search', async (req: Request, res: Response): Promise<any> => {
     try {
@@ -65,7 +65,7 @@ app.get('/api/games/search', async (req: Request, res: Response): Promise<any> =
 });
 
 // =====================================================================
-// 📋 ROUTE : Obtenir les détails d'un jeu spécifique
+// ROUTE : Obtenir les détails d'un jeu spécifique
 // =====================================================================
 app.get('/api/games/:id', async (req: Request, res: Response): Promise<any> => {
     try {
@@ -85,11 +85,11 @@ app.get('/api/games/:id', async (req: Request, res: Response): Promise<any> => {
 // =====================================================================
 // 💬 ASSIGNATION DES ROUTES VERS TON CONTROLLER PROPRE
 // =====================================================================
-app.get('/api/games/:gameId/reviews', getGameReviews); // Envoie vers getGameReviews de ton controller
-app.post('/api/games/reviews', addReview);             // Envoie vers addReview de ton controller
+app.get('/api/games/:gameId/reviews', getGameReviews); 
+app.post('/api/games/reviews', authMiddleware, addReview); // 🛡️ Sécurisé par le middleware maintenant !
 
 // =====================================================================
-// 🚀 LANCEMENT DU SERVEUR ET CONNEXION BDD
+// LANCEMENT DU SERVEUR ET CONNEXION BDD
 // =====================================================================
 async function startServer() {
     try {

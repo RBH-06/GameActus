@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useAuth } from '@/components/AuthContext';
 import {
   Box, Container, Typography, Card, CardMedia, CardActionArea, CardContent,
-  Button, Chip, Divider, Paper, CircularProgress, Grid
+  Button, Chip, Divider, Paper, CircularProgress, Grid,
+  Dialog, DialogTitle, DialogContent, DialogActions, TextField, Rating
 } from '@mui/material';
 
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
@@ -24,6 +26,14 @@ interface GameDetails {
   released: string;
   platforms: { platform: { name: string } }[];
   stores: { store: { name: string, domain: string } }[];
+}
+
+interface UserReview {
+  id: number;
+  rating: number;
+  comment: string;
+  date: string;
+  username: string;
 }
 
 function CornerFrame({ color = '#38bdf8', size = 24, thickness = 3 }: { color?: string; size?: number; thickness?: number }) {
@@ -78,8 +88,11 @@ function ScoreRing({ value, label, color, fallback = '--', pulse = false }: { va
 
 export default function GameDetailsPage() {
   const { id } = useParams();
+  const router = useRouter();
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
+
+  const { isAuthenticated, user } = useAuth();
 
   const C = {
     bgMain: isDark ? '#0a0e17' : '#f1f5f9',
@@ -101,6 +114,11 @@ export default function GameDetailsPage() {
   const [anticipatedGames, setAnticipatedGames] = useState<GameDetails[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [reviews, setReviews] = useState<UserReview[]>([]);
+  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
+  const [rating, setRating] = useState<number | null>(0);
+  const [reviewText, setReviewText] = useState('');
+
   useEffect(() => {
     const fetchGameDetails = async () => {
       try {
@@ -111,19 +129,14 @@ export default function GameDetailsPage() {
         let translatedDesc = data.description_raw;
         if (data.description_raw) {
           try {
-            // SÉCURITÉ : On coupe strictement à 450 caractères pour respecter la limite des 500 max de l'API
             const textToTranslate = data.description_raw.substring(0, 450);
-            
             const translationRes = await fetch(
               `https://api.mymemory.translated.net/get?q=${encodeURIComponent(textToTranslate)}&langpair=en|fr`
             );
-            
             if (translationRes.ok) {
               const translationData = await translationRes.json();
               if (translationData.responseData?.translatedText) {
                 translatedDesc = translationData.responseData.translatedText;
-                
-                // Si le texte d'origine était plus long, on rajoute proprement des points de suspension
                 if (data.description_raw.length > 450) {
                   translatedDesc += "...";
                 }
@@ -151,7 +164,28 @@ export default function GameDetailsPage() {
         setLoading(false);
       }
     };
+
+    const fetchReviews = async () => {
+      try {
+        const res = await fetch(`http://localhost:5000/api/games/${id}/reviews`);
+        if (res.ok) {
+          const data = await res.json();
+          const formattedReviews = data.map((r: any) => ({
+            id: r.id,
+            rating: r.rating,
+            comment: r.comment,
+            date: new Date(r.created_at).toLocaleDateString('fr-FR'),
+            username: r.username || 'Joueur'
+          }));
+          setReviews(formattedReviews);
+        }
+      } catch (error) {
+        console.error("Erreur lors de la récupération des avis :", error);
+      }
+    };
+
     fetchGameDetails();
+    fetchReviews();
   }, [id]);
 
   if (loading) {
@@ -166,6 +200,10 @@ export default function GameDetailsPage() {
   if (!game) return null;
 
   const metaColor = game.metacritic > 75 ? '#2e7d32' : game.metacritic > 50 ? '#ed6c02' : '#d32f2f';
+  
+  const avgPlayerScore = reviews.length > 0 
+    ? Math.round((reviews.reduce((acc, curr) => acc + curr.rating, 0) / reviews.length) * 20)
+    : "?";
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: C.bgMain, pb: 10, position: 'relative', overflow: 'hidden', transition: 'background-color 0.3s' }}>
@@ -177,14 +215,12 @@ export default function GameDetailsPage() {
 
       <Box sx={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none', backgroundImage: isDark ? `linear-gradient(rgba(56,189,248,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,0.05) 1px, transparent 1px)` : `linear-gradient(rgba(2,132,199,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(2,132,199,0.03) 1px, transparent 1px)`, backgroundSize: '48px 48px', maskImage: 'radial-gradient(ellipse at top, rgba(0,0,0,0.6), transparent 70%)' }} />
 
-      {/* BANNIÈRE */}
       <Box sx={{ height: 280, width: '100%', position: 'relative', backgroundImage: `${C.bannerGradient}, url(${game.background_image})`, backgroundSize: 'cover', backgroundPosition: 'center' }}>
         <Box sx={{ position: 'absolute', inset: 0, background: isDark ? 'linear-gradient(120deg, rgba(56,189,248,0.1), transparent 50%, rgba(211,47,47,0.1))' : 'linear-gradient(120deg, rgba(2,132,199,0.04), transparent 50%, rgba(211,47,47,0.04))', mixBlendMode: 'screen' }} />
         <Box sx={{ position: 'absolute', left: 0, right: 0, height: '2px', background: `linear-gradient(90deg, transparent, ${C.primary}, transparent)`, boxShadow: `0 0 15px ${C.primary}`, animation: 'scanline 5s linear infinite' }} />
       </Box>
 
       <Container maxWidth="xl" sx={{ mt: -10, position: 'relative', zIndex: 1 }}>
-        {/* TITRE DU JEU */}
         <Box mb={4}>
           <Typography variant="overline" sx={{ color: isDark ? 'rgba(56,189,248,0.8)' : 'rgba(2,132,199,0.9)', letterSpacing: 4, fontFamily: "'Rajdhani', sans-serif", fontWeight: 700 }}>
             // FICHE DE JEU — ID #{game.id}
@@ -200,8 +236,7 @@ export default function GameDetailsPage() {
         </Box>
 
         <Box sx={{ display: 'flex', flexDirection: { xs: 'column', lg: 'row' }, gap: 4, alignItems: 'flex-start' }}>
-          
-          {/* COLONNE GAUCHE (65%) */}
+
           <Box sx={{ width: { xs: '100%', lg: '65%' }, flexShrink: 0 }}>
             <Card sx={{ position: 'relative', borderRadius: 2, mb: 2, border: `1px solid ${C.borderCyan}`, boxShadow: isDark ? '0 0 40px rgba(0,0,0,0.5)' : '0 4px 20px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
               <CardMedia component="img" sx={{ aspectRatio: '16/9', objectFit: 'cover', filter: 'saturate(1.1) contrast(1.1)' }} image={game.background_image} alt={game.name} />
@@ -220,44 +255,28 @@ export default function GameDetailsPage() {
               BANDE ANNONCE
             </Button>
 
-            {/* SECTION DÉTAILS DU JEU RE-PROTÉGÉE */}
             <Box mt={4} p={3} sx={{ bgcolor: C.bgPanel, borderRadius: 3, border: `1px solid ${C.border}`, transition: 'background-color 0.3s' }}>
               <Typography variant="h6" sx={{ color: C.primary, fontFamily: "'Orbitron', sans-serif", letterSpacing: 2, fontWeight: 700, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
                 <InfoOutlinedIcon /> DÉTAILS DU JEU
               </Typography>
-              
               <Typography variant="body1" sx={{ color: C.textDescription, lineHeight: 1.8, mb: 4, fontFamily: "'Rajdhani', sans-serif", fontSize: '1.15rem', fontWeight: 500, letterSpacing: '0.5px' }}>
                 {game.description_raw || "Aucune description disponible pour ce jeu."}
               </Typography>
-
               <Typography variant="subtitle2" sx={{ color: C.textDim, fontFamily: "'Rajdhani', sans-serif", letterSpacing: 3, fontWeight: 700, mb: 1.5 }}>
                 // PLATEFORMES COMPATIBLES
               </Typography>
               <Box display="flex" flexWrap="wrap" gap={1.5}>
                 {game.platforms?.map((p, index) => (
-                  <Chip
-                    key={index} label={p.platform.name}
-                    sx={{ color: C.textMain, borderColor: C.borderCyan, bgcolor: C.primaryDim, fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: '0.9rem', py: 2, px: 1 }}
-                    variant="outlined"
-                  />
+                  <Chip key={index} label={p.platform.name} sx={{ color: C.textMain, borderColor: C.borderCyan, bgcolor: C.primaryDim, fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: '0.9rem', py: 2, px: 1 }} variant="outlined" />
                 ))}
               </Box>
             </Box>
           </Box>
 
-          {/* COLONNE DROITE (35%) */}
           <Box sx={{ width: { xs: '100%', lg: '35%' }, flexShrink: 0, position: 'sticky', top: 20 }}>
-            <Paper
-              sx={{
-                p: 0, borderRadius: 3, bgcolor: C.bgTerminal,
-                border: `1px solid ${C.borderCyan}`, backdropFilter: 'blur(20px)', boxShadow: isDark ? '0 10px 40px rgba(0,0,0,0.6)' : '0 10px 30px rgba(0,0,0,0.05)',
-                display: 'flex', flexDirection: 'column', overflow: 'hidden', transition: 'background-color 0.3s'
-              }}
-            >
+            <Paper sx={{ p: 0, borderRadius: 3, bgcolor: C.bgTerminal, border: `1px solid ${C.borderCyan}`, backdropFilter: 'blur(20px)', boxShadow: isDark ? '0 10px 40px rgba(0,0,0,0.6)' : '0 10px 30px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', overflow: 'hidden', transition: 'background-color 0.3s' }}>
               <Box sx={{ background: C.primaryDim, p: 2, borderBottom: `1px solid ${C.borderCyan}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Typography variant="subtitle1" fontWeight={800} fontFamily="'Orbitron', sans-serif" sx={{ color: C.primary, letterSpacing: 2 }}>
-                  TERMINAL D'ACQUISITION
-                </Typography>
+                <Typography variant="subtitle1" fontWeight={800} fontFamily="'Orbitron', sans-serif" sx={{ color: C.primary, letterSpacing: 2 }}>TERMINAL D'ACQUISITION</Typography>
                 <Box sx={{ display: 'flex', gap: 0.5 }}>
                   <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: C.primary, animation: 'pulseGlow 1.5s infinite' }} />
                   <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: C.borderCyan }} />
@@ -267,14 +286,23 @@ export default function GameDetailsPage() {
               <Box p={3} flexGrow={1} display="flex" flexDirection="column">
                 <Box display="flex" justifyContent="space-around" alignItems="center" mb={4}>
                   <ScoreRing value={game.metacritic} label="METACRITIC" color={metaColor} />
-                  <ScoreRing value="?" label="AVIS JOUEURS" color={C.primary} fallback="--" pulse />
+                  <ScoreRing value={avgPlayerScore} label="AVIS JOUEURS" color={C.primary} fallback="--" pulse={reviews.length === 0} />
                 </Box>
 
                 <Button
-                  variant="outlined" fullWidth startIcon={<EditIcon />}
+                  variant="outlined"
+                  fullWidth
+                  startIcon={<EditIcon />}
+                  onClick={() => {
+                    if (isAuthenticated) {
+                      setIsReviewModalOpen(true);
+                    } else {
+                      router.push('/login');
+                    }
+                  }}
                   sx={{ mb: 4, borderColor: isDark ? 'rgba(148,163,184,0.3)' : 'rgba(15,23,42,0.2)', color: C.textMain, fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, letterSpacing: 1.5, py: 1.5, '&:hover': { borderColor: C.primary, color: C.primary, bgcolor: C.primaryDim } }}
                 >
-                  SOUMETTRE UNE ÉVALUATION
+                  {isAuthenticated ? "SOUMETTRE UNE ÉVALUATION" : "CONNECTEZ-VOUS POUR ÉVALUER"}
                 </Button>
 
                 <Divider sx={{ mb: 4, borderColor: C.borderCyan, borderStyle: 'dashed' }} />
@@ -286,23 +314,10 @@ export default function GameDetailsPage() {
                 {game.stores?.length > 0 ? (
                   <Box display="flex" flexDirection="column" gap={2}>
                     {game.stores.map((s, index) => (
-                      <Box
-                        key={index}
-                        sx={{
-                          display: 'flex', alignItems: 'center', justifyContent: 'space-between', p: 2, borderRadius: 2,
-                          background: C.bgStoreRow,
-                          border: `1px solid ${C.border}`, borderLeft: `4px solid ${C.primary}`,
-                          transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                          '&:hover': { transform: 'translateX(-4px)', borderColor: isDark ? 'rgba(56,189,248,0.4)' : 'rgba(2,132,199,0.4)', borderLeft: `4px solid ${C.textMain}`, boxShadow: isDark ? '-5px 0 20px rgba(56,189,248,0.15)' : '-5px 0 15px rgba(0,0,0,0.05)' }
-                        }}
-                      >
+                      <Box key={index} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', p: 2, borderRadius: 2, background: C.bgStoreRow, border: `1px solid ${C.border}`, borderLeft: `4px solid ${C.primary}`, transition: 'all 0.3s', '&:hover': { transform: 'translateX(-4px)', borderColor: isDark ? 'rgba(56,189,248,0.4)' : 'rgba(2,132,199,0.4)', borderLeft: `4px solid ${C.textMain}` } }}>
                         <Box display="flex" alignItems="center" gap={1.5}>
                           <StorefrontIcon sx={{ color: C.textDim, fontSize: 24 }} />
-                          <Box>
-                            <Typography sx={{ color: C.textMain, fontFamily: "'Orbitron', sans-serif", fontWeight: 700, fontSize: '1rem' }}>
-                              {s.store.name}
-                            </Typography>
-                          </Box>
+                          <Typography sx={{ color: C.textMain, fontFamily: "'Orbitron', sans-serif", fontWeight: 700, fontSize: '1rem' }}>{s.store.name}</Typography>
                         </Box>
                         <Button component="a" href={`https://${s.store.domain}`} target="_blank" rel="noopener noreferrer" variant="contained" sx={{ bgcolor: C.primary, color: C.btnText, fontFamily: "'Rajdhani', sans-serif", fontWeight: 800, px: 2, py: 0.5, minWidth: 'auto', '&:hover': { bgcolor: isDark ? '#fff' : C.textMain, color: isDark ? '#000' : C.bgMain } }}>
                           VOIR
@@ -311,26 +326,51 @@ export default function GameDetailsPage() {
                     ))}
                   </Box>
                 ) : (
-                  <Typography variant="body1" sx={{ color: C.textDim, textAlign: 'center', py: 4, fontFamily: "'Rajdhani', sans-serif", fontStyle: 'italic' }}>
-                    Aucun revendeur trouvé.
-                  </Typography>
+                  <Typography variant="body1" sx={{ color: C.textDim, textAlign: 'center', py: 4, fontFamily: "'Rajdhani', sans-serif", fontStyle: 'italic' }}>Aucun revendeur trouvé.</Typography>
                 )}
               </Box>
             </Paper>
           </Box>
         </Box>
 
-        {/* RECOMMANDATIONS */}
+        <Box mt={8} mb={4} sx={{ width: '100%' }}>
+          <Typography variant="h4" fontWeight={800} fontFamily="'Orbitron', sans-serif" mb={4} sx={{ color: C.textMain, letterSpacing: 2 }}>
+            <Box component="span" sx={{ color: C.primary, mr: 2 }}>//</Box> AVIS DES JOUEURS
+          </Typography>
+
+          {reviews.length > 0 ? (
+            <Grid container spacing={3}>
+              {reviews.map((r) => (
+                <Grid item xs={12} md={6} key={r.id}>
+                  <Paper sx={{ p: 3, bgcolor: C.bgPanel, border: `1px solid ${C.borderCyan}`, borderRadius: 2, height: '100%' }}>
+                    <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
+                      <Typography sx={{ color: C.primary, fontWeight: 700, fontFamily: "'Orbitron', sans-serif" }}>{r.username}</Typography>
+                      <Typography sx={{ color: C.textDim, fontSize: '0.85rem' }}>{r.date}</Typography>
+                    </Box>
+                    <Rating value={r.rating} readOnly size="small" sx={{ color: C.primary, mb: 2 }} />
+                    <Typography sx={{ color: C.textDescription, fontFamily: "'Rajdhani', sans-serif", fontSize: '1.1rem' }}>
+                      {r.comment || <span style={{ fontStyle: 'italic', opacity: 0.5 }}>Aucun texte renseigné.</span>}
+                    </Typography>
+                  </Paper>
+                </Grid>
+              ))}
+            </Grid>
+          ) : (
+            <Paper sx={{ p: 4, bgcolor: C.bgPanel, border: `1px solid ${C.border}`, borderRadius: 2, textAlign: 'center' }}>
+              <Typography sx={{ color: C.textDim, fontFamily: "'Rajdhani', sans-serif", fontSize: '1.2rem' }}>Aucun avis pour le moment. Soyez le premier à évaluer ce jeu !</Typography>
+            </Paper>
+          )}
+        </Box>
+
         {anticipatedGames.length > 0 && (
           <Box mt={10} mb={4}>
             <Typography variant="h4" fontWeight={800} fontFamily="'Orbitron', sans-serif" mb={4} textAlign="center" sx={{ color: C.textMain, letterSpacing: 2 }}>
-              <Box component="span" sx={{ color: C.primary, mr: 2 }}>//</Box>
-              JEUX ATTENTUS
+              <Box component="span" sx={{ color: C.primary, mr: 2 }}>//</Box> JEUX ATTENDUS
             </Typography>
             <Grid container spacing={3}>
               {anticipatedGames.map((g) => (
                 <Grid item xs={12} sm={6} md={3} key={g.id}>
-                  <Card sx={{ bgcolor: C.bgPanel, borderRadius: 2, border: `1px solid ${C.border}`, overflow: 'hidden', position: 'relative', transition: 'all 0.3s ease', '&:hover': { borderColor: C.primary, boxShadow: isDark ? '0 0 25px rgba(56,189,248,0.2)' : '0 10px 20px rgba(0,0,0,0.05)', transform: 'translateY(-8px)' }, transitionProperty: 'transform, border-color, box-shadow' }}>
+                  <Card sx={{ bgcolor: C.bgPanel, borderRadius: 2, border: `1px solid ${C.border}`, overflow: 'hidden', position: 'relative', transition: 'all 0.3s ease', '&:hover': { borderColor: C.primary, boxShadow: isDark ? '0 0 25px rgba(56,189,248,0.2)' : '0 10px 20px rgba(0,0,0,0.05)', transform: 'translateY(-8px)' } }}>
                     <CornerFrame color={isDark ? 'rgba(56,189,248,0.5)' : 'rgba(2,132,199,0.4)'} size={15} thickness={2} />
                     <CardActionArea component={Link} href={`/games/${g.id}`}>
                       <Box sx={{ position: 'relative', height: 180 }}>
@@ -349,6 +389,141 @@ export default function GameDetailsPage() {
           </Box>
         )}
       </Container>
+
+      {/* Modale d'évaluation */}
+      <Dialog
+        open={isReviewModalOpen}
+        onClose={() => setIsReviewModalOpen(false)}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{
+          sx: {
+            bgcolor: C.bgPanel,
+            backgroundImage: 'none',
+            border: `1px solid ${C.borderCyan}`,
+            borderRadius: 3,
+            boxShadow: isDark ? '0 10px 40px rgba(0,0,0,0.8)' : '0 10px 30px rgba(0,0,0,0.1)'
+          }
+        }}
+      >
+        <DialogTitle sx={{ color: C.textMain, fontFamily: "'Orbitron', sans-serif", fontWeight: 700, borderBottom: `1px solid ${C.border}` }}>
+          ÉVALUER : <span style={{ color: C.primary }}>{game.name}</span>
+        </DialogTitle>
+
+        <DialogContent sx={{ mt: 3, display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <Box display="flex" flexDirection="column" alignItems="center" gap={1}>
+            <Typography sx={{ color: C.textDim, fontFamily: "'Rajdhani', sans-serif", fontWeight: 600, letterSpacing: 1 }}>
+              VOTRE NOTE
+            </Typography>
+            <Rating
+              value={rating}
+              onChange={(event, newValue) => setRating(newValue)}
+              size="large"
+              sx={{ color: C.primary, '& .MuiRating-iconEmpty': { color: C.textDim } }}
+            />
+          </Box>
+
+          <TextField
+            label="Votre avis (optionnel)"
+            multiline
+            rows={4}
+            value={reviewText}
+            onChange={(e) => setReviewText(e.target.value)}
+            variant="outlined"
+            fullWidth
+            InputProps={{ sx: { color: C.textMain, fontFamily: "'Rajdhani', sans-serif", fontSize: '1.1rem' } }}
+            InputLabelProps={{ sx: { color: C.textDim } }}
+            sx={{
+              '& .MuiOutlinedInput-root': {
+                '& fieldset': { borderColor: C.border },
+                '&:hover fieldset': { borderColor: C.primaryDim },
+                '&.Mui-focused fieldset': { borderColor: C.primary },
+              }
+            }}
+          />
+        </DialogContent>
+
+        <DialogActions sx={{ p: 3, pt: 0, borderTop: `1px solid ${C.border}`, mt: 2 }}>
+          <Button onClick={() => setIsReviewModalOpen(false)} sx={{ color: C.textDim, fontFamily: "'Rajdhani', sans-serif", fontWeight: 700 }}>
+            ANNULER
+          </Button>
+          <Button
+            variant="contained"
+            disabled={!rating}
+            onClick={async () => {
+              // 1. Débogage dans la console
+              console.log("Tentative d'envoi. Données :", { game, rating, reviewText });
+
+              if (!game) {
+                alert("Erreur : Les données du jeu ne sont pas chargées.");
+                return;
+              }
+
+              if (!rating) {
+                alert("Veuillez donner une note au jeu.");
+                return;
+              }
+
+              const token = localStorage.getItem('token');
+              if (!token) {
+                alert("Vous devez être connecté pour laisser un avis (token manquant).");
+                return;
+              }
+
+              try {
+                const response = await fetch('http://localhost:5000/api/games/reviews', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                  },
+                  body: JSON.stringify({
+                    // 2. On envoie les deux formats pour être sûr que le backend trouve ce qu'il cherche
+                    game_id: game.id, 
+                    gameId: game.id,  
+                    rating: rating,
+                    comment: reviewText
+                  })
+                });
+
+                if (response.ok) {
+                  const newReviewData = await response.json(); 
+                  
+                  const newReview = {
+                    id: newReviewData.id,
+                    rating: newReviewData.rating,
+                    comment: newReviewData.comment,
+                    date: new Date(newReviewData.created_at || Date.now()).toLocaleDateString('fr-FR'),
+                    username: newReviewData.username || 'Vous'
+                  };
+
+                  setReviews([newReview, ...reviews]);
+                  setIsReviewModalOpen(false);
+                  setRating(0);
+                  setReviewText('');
+                } else {
+                  const errorData = await response.json();
+                  console.error("Erreur backend:", errorData);
+                  alert(`Erreur lors de la publication: ${errorData.message || response.statusText}`); 
+                }
+              } catch (error) {
+                console.error("Erreur réseau :", error);
+                alert("Erreur réseau. Vérifie que ton backend tourne sur le port 5000.");
+              }
+            }}
+            sx={{
+              bgcolor: C.primary,
+              color: C.btnText,
+              fontFamily: "'Rajdhani', sans-serif",
+              fontWeight: 800,
+              '&:hover': { bgcolor: isDark ? '#fff' : C.textMain },
+              '&.Mui-disabled': { bgcolor: isDark ? 'rgba(148,163,184,0.1)' : 'rgba(15,23,42,0.1)', color: isDark ? 'rgba(148,163,184,0.3)' : 'rgba(15,23,42,0.4)' }
+            }}
+          >
+            SOUMETTRE
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }
