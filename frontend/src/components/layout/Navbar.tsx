@@ -25,8 +25,21 @@ export default function Navbar() {
   const { isAuthenticated, logout } = useAuth(); 
 
   // On garde ces listes car le menu mobile (burger) s'en sert toujours
-  const menuItems = ['ACCUEIL', 'JEUX', 'ACTU GAMING', 'BONS PLANS', 'VIDÉOS', 'FORUMS'];
-  const platforms = ['PC', 'PS5', 'Xbox Series', 'Switch', 'PS4', 'One', 'Android', 'iOS'];
+  const menuItems = ['ACTU GAMING', 'JEUX', 'BONS PLANS', 'VIDÉOS', 'FORUMS'];
+
+  // --- MODIFICATION ICI : On transforme le tableau de chaînes en tableau d'objets ---
+  // Chaque objet a un 'name' (pour l'affichage) et un 'slug' (pour l'URL)
+  // Assure-toi que les slugs correspondent à ce que ton backend attend (ex: IDs RAWG ou tes propres slugs BDD)
+  const platforms = [
+    { name: 'PC', slug: 'pc' },
+    { name: 'PS5', slug: 'ps5' },
+    { name: 'Xbox Series', slug: 'xbox-series-x' }, // Exemple de slug RAWG
+    { name: 'Switch', slug: 'nintendo-switch' },
+    { name: 'PS4', slug: 'ps4' },
+    { name: 'One', slug: 'xbox-one' },
+    { name: 'Android', slug: 'android' },
+    { name: 'iOS', slug: 'ios' },
+  ];
 
   return (
     <Box component="header" sx={{ width: '100%', bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider', position: 'sticky', top: 0, zIndex: 1100, transition: 'all 0.3s ease' }}>
@@ -110,15 +123,35 @@ export default function Navbar() {
       {/* SOUS BARRE PLATEFORMES */}
       <Box sx={{ bgcolor: 'background.default', borderTop: 1, borderColor: 'divider', py: 1, transition: 'all 0.3s ease' }}>
         <Container maxWidth="xl" sx={{ display: 'flex', gap: 2.5, overflowX: 'auto', '&::-webkit-scrollbar': { display: 'none' } }}>
+          {/* --- MODIFICATION ICI : La boucle 'map' utilise maintenant les objets 'plat' --- */}
           {platforms.map((plat) => (
-            <Typography key={plat} component={Link} href="/games" sx={{ color: 'text.secondary', fontSize: '0.8rem', fontWeight: 700, textDecoration: 'none', cursor: 'pointer', '&:hover': { color: 'primary.main' }, whiteSpace: 'nowrap' }}>
-              {plat}
+            <Typography 
+              key={plat.slug} // Utilisez le slug comme clé unique
+              component={Link} 
+              // --- MODIFICATION ICI : Le href est maintenant dynamique ---
+              // Option A (Query Parameter - plus facile à gérer avec ta structure actuelle) :
+              href={`/news?platform=${plat.slug}`} 
+              
+              // Option B (Dynamic Route - si tu as un dossier app/platform/[slug]/page.tsx) :
+              // href={`/platform/${plat.slug}`}
+
+              sx={{ 
+                color: 'text.secondary', 
+                fontSize: '0.8rem', 
+                fontWeight: 700, 
+                textDecoration: 'none', 
+                cursor: 'pointer', 
+                '&:hover': { color: 'primary.main' }, 
+                whiteSpace: 'nowrap' 
+              }}
+            >
+              {plat.name} {/* Affichez le nom convivial */}
             </Typography>
           ))}
         </Container>
       </Box>
 
-      {/* MENU BURGER */}
+      {/* MENU BURGER (Inchangé pour l'instant, mais tu devrais appliquer la même logique si tu y affiches des plateformes) */}
       {isMenuOpen && (
         <Box onClick={() => setIsMenuOpen(false)} sx={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', bgcolor: 'rgba(0,0,0,0.5)', zIndex: 1200, display: 'flex' }}>
           <Box onClick={(e) => e.stopPropagation()} sx={{ width: 280, bgcolor: 'background.paper', height: '100%', borderRight: 1, borderColor: 'divider', display: 'flex', flexDirection: 'column' }}>

@@ -83,10 +83,28 @@ app.get('/api/games/:id', async (req: Request, res: Response): Promise<any> => {
 });
 
 // =====================================================================
+// ROUTE : Obtenir les vidéos (bandes-annonces) d'un jeu spécifique
+// =====================================================================
+app.get('/api/games/:id/movies', async (req: Request, res: Response): Promise<any> => {
+    try {
+        const { id } = req.params; 
+        const RAWG_KEY = process.env.RAWG_API_KEY;
+        if (!RAWG_KEY) return res.status(500).json({ error: "Clé RAWG manquante." });
+
+        const url = `https://api.rawg.io/api/games/${id}/movies?key=${RAWG_KEY}`;
+        const response = await axios.get(url);
+        return res.json(response.data);
+    } catch (error: any) {
+        console.error(`❌ Erreur RAWG (Vidéos) pour le jeu ${req.params.id} :`, error.message);
+        return res.status(500).json({ error: "Impossible de récupérer les vidéos du jeu." });
+    }
+});
+
+// =====================================================================
 // 💬 ASSIGNATION DES ROUTES VERS TON CONTROLLER PROPRE
 // =====================================================================
 app.get('/api/games/:gameId/reviews', getGameReviews); 
-app.post('/api/games/reviews', authMiddleware, addReview); // 🛡️ Sécurisé par le middleware maintenant !
+app.post('/api/games/reviews', authMiddleware, addReview); 
 
 // =====================================================================
 // LANCEMENT DU SERVEUR ET CONNEXION BDD
@@ -94,13 +112,13 @@ app.post('/api/games/reviews', authMiddleware, addReview); // 🛡️ Sécurisé
 async function startServer() {
     try {
         await pool.query('SELECT 1');
-        console.log('✅ Connexion à la base de données MySQL réussie !');
+        console.log('Connexion à la base de données MySQL réussie !');
         
         app.listen(PORT, () => {
-            console.log(`🚀 Serveur démarré sur http://localhost:${PORT}`);
+            console.log(`Serveur démarré sur http://localhost:${PORT}`);
         });
     } catch (error) {
-        console.error('❌ Impossible de se connecter à la base de données MySQL :');
+        console.error('Impossible de se connecter à la base de données MySQL :');
         console.error(error);
         process.exit(1); 
     }

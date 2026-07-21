@@ -17,7 +17,7 @@ interface RawgGame {
 }
 
 // 1. LE SOUS-COMPOSANT QUI FAIT LA RECHERCHE
-// 1. LE SOUS-COMPOSANT QUI FAIT LA RECHERCHE
+
 function SearchContent() {
   const searchParams = useSearchParams();
   const query = searchParams.get('q');

@@ -10,8 +10,7 @@ export const addReview = async (req: Request, res: Response): Promise<any> => {
     
     const actualGameId = gameId || game?.id;
     const actualComment = comment || reviewText;
-    const gameTitle = game?.name || `Jeu #${actualGameId}`; // On récupère le nom pour l'insérer si besoin
-
+    const gameTitle = game?.name || `Jeu #${actualGameId}`; 
     if (!userId) {
       return res.status(401).json({ message: "Authentification requise." });
     }
@@ -60,7 +59,7 @@ export const addReview = async (req: Request, res: Response): Promise<any> => {
   }
 };
 
-// (Garde ta fonction getGameReviews inchangée en dessous)
+
 export const getGameReviews = async (req: Request, res: Response): Promise<any> => {
   try {
     const { gameId } = req.params;

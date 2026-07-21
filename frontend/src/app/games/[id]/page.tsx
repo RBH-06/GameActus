@@ -7,7 +7,8 @@ import { useAuth } from '@/components/AuthContext';
 import {
   Box, Container, Typography, Card, CardMedia, CardActionArea, CardContent,
   Button, Chip, Divider, Paper, CircularProgress, Grid,
-  Dialog, DialogTitle, DialogContent, DialogActions, TextField, Rating
+  Dialog, DialogTitle, DialogContent, DialogActions, TextField, Rating,
+  IconButton // --- MODIFICATION ICI : Import de IconButton
 } from '@mui/material';
 
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
@@ -15,7 +16,19 @@ import EditIcon from '@mui/icons-material/Edit';
 import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
 import StorefrontIcon from '@mui/icons-material/Storefront';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import CloseIcon from '@mui/icons-material/Close'; // --- MODIFICATION ICI : Import de CloseIcon
 import { useTheme } from '@mui/material/styles';
+
+// --- MODIFICATION ICI : Définition de l'interface pour une bande-annonce
+interface GameTrailer {
+  id: number;
+  name: string;
+  preview: string; // URL de l'image de preview
+  data: {
+    '480': string; // URL vidéo 480p
+    max: string;   // URL vidéo max qualité
+  };
+}
 
 interface GameDetails {
   id: number;
@@ -26,6 +39,7 @@ interface GameDetails {
   released: string;
   platforms: { platform: { name: string } }[];
   stores: { store: { name: string, domain: string } }[];
+  trailers?: GameTrailer[]; // --- MODIFICATION ICI : Ajout du champ trailers (optionnel)
 }
 
 interface UserReview {
@@ -119,12 +133,32 @@ export default function GameDetailsPage() {
   const [rating, setRating] = useState<number | null>(0);
   const [reviewText, setReviewText] = useState('');
 
+  // --- MODIFICATION ICI : Nouveaux états pour la modale vidéo
+  const [isTrailerModalOpen, setIsTrailerModalOpen] = useState(false);
+  const [selectedTrailerUrl, setSelectedTrailerUrl] = useState<string | null>(null);
+
   useEffect(() => {
     const fetchGameDetails = async () => {
       try {
+        // Récupération des détails de base
         const res = await fetch(`http://localhost:5000/api/games/${id}`);
         if (!res.ok) throw new Error("Erreur de chargement du jeu");
         const data = await res.json();
+
+        // --- MODIFICATION ICI : Tentative de récupération des bandes-annonces
+        // J'assume que ton backend a une route /api/games/:id/movies qui redirige vers RAWG
+        try {
+          const trailersRes = await fetch(`http://localhost:5000/api/games/${id}/movies`);
+          if (trailersRes.ok) {
+            const trailersData = await trailersRes.json();
+            // RAWG renvoie les vidéos dans une propriété 'results'
+            data.trailers = trailersData.results || trailersData || [];
+          }
+        } catch (trailerError) {
+          console.error("Impossible de charger les bandes-annonces :", trailerError);
+          // On ne bloque pas le chargement du jeu si les trailers échouent
+          data.trailers = [];
+        }
 
         let translatedDesc = data.description_raw;
         if (data.description_raw) {
@@ -200,8 +234,8 @@ export default function GameDetailsPage() {
   if (!game) return null;
 
   const metaColor = game.metacritic > 75 ? '#2e7d32' : game.metacritic > 50 ? '#ed6c02' : '#d32f2f';
-  
-  const avgPlayerScore = reviews.length > 0 
+
+  const avgPlayerScore = reviews.length > 0
     ? Math.round((reviews.reduce((acc, curr) => acc + curr.rating, 0) / reviews.length) * 20)
     : "?";
 
@@ -245,7 +279,14 @@ export default function GameDetailsPage() {
             </Card>
 
             <Button
-              variant="contained" fullWidth startIcon={<PlayArrowIcon sx={{ fontSize: 28 }} />}
+              variant="contained"
+              fullWidth
+              startIcon={<PlayArrowIcon sx={{ fontSize: 28 }} />}
+              onClick={() => {
+                // Crée une recherche YouTube propre avec le nom du jeu
+                const searchQuery = encodeURIComponent(`${game.name} trailer officiel`);
+                window.open(`https://www.youtube.com/results?search_query=${searchQuery}`, '_blank', 'noopener,noreferrer');
+              }}
               sx={{
                 py: 1.5, fontSize: '1.1rem', fontWeight: 800, fontFamily: "'Rajdhani', sans-serif", letterSpacing: 2, borderRadius: 2,
                 background: 'linear-gradient(135deg, #d32f2f, #ff5c5c)', boxShadow: '0 0 20px rgba(211,47,47,0.4)',
@@ -390,7 +431,112 @@ export default function GameDetailsPage() {
         )}
       </Container>
 
-      {/* Modale d'évaluation */}
+      {/* --- MODIFICATION ICI : Nouvelle Modale de Bande-Annonce (Vidéo) */}
+      <Dialog
+        open={isTrailerModalOpen}
+        onClose={() => {
+          setIsTrailerModalOpen(false);
+          // Très important : arrêter la vidéo quand on ferme la modale
+          setSelectedTrailerUrl(null);
+        }}
+        maxWidth="md" // Plus large pour la vidéo
+        fullWidth
+        PaperProps={{
+          sx: {
+            bgcolor: C.bgTerminal, // Fond plus sombre type terminal
+            backgroundImage: 'none',
+            border: `1px solid ${C.borderCyan}`,
+            borderRadius: 3,
+            boxShadow: isDark ? '0 10px 40px rgba(0,0,0,0.8)' : '0 10px 30px rgba(0,0,0,0.1)',
+            overflow: 'hidden' // Pour arrondir les coins de la vidéo
+          }
+        }}
+      >
+        <DialogTitle sx={{ p: 2, color: C.textMain, fontFamily: "'Orbitron', sans-serif", fontWeight: 700, borderBottom: `1px solid ${C.border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Box display="flex" alignItems="center" gap={1.5}>
+            <PlayArrowIcon sx={{ color: C.primary }} />
+            BANDE ANNONCE
+          </Box>
+          <IconButton onClick={() => setIsTrailerModalOpen(false)} sx={{ color: C.textDim, '&:hover': { color: C.primary } }}>
+            <CloseIcon />
+          </IconButton>
+        </DialogTitle>
+
+        <DialogContent sx={{ p: 0, bgcolor: '#000' }}> {/* Fond noir pur pour le lecteur */}
+          {selectedTrailerUrl ? (
+            // Utilisation d'un lecteur vidéo HTML5 standard
+            <Box sx={{ position: 'relative', pt: '56.25%', /* Ratio 16:9 */ bgcolor: '#000' }}>
+              <video
+                src={selectedTrailerUrl}
+                controls
+                autoPlay // Lance la vidéo dès l'ouverture
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  height: '100%',
+                }}
+              />
+            </Box>
+          ) : (
+            <Box display="flex" alignItems="center" justifyContent="center" height="300px">
+              <CircularProgress sx={{ color: C.primary }} />
+            </Box>
+          )}
+
+          {/* S'il y a plusieurs trailers, afficher des vignettes en dessous */}
+          {game.trailers && game.trailers.length > 1 && (
+            <Box p={2} sx={{ bgcolor: C.bgPanel, borderTop: `1px solid ${C.border}` }}>
+              <Typography variant="subtitle2" sx={{ color: C.primary, fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, mb: 1.5, letterSpacing: 1 }}>
+                AUTRES VIDÉOS ({game.trailers.length})
+              </Typography>
+              <Grid container spacing={2}>
+                {game.trailers.map((trailer) => (
+                  <Grid item xs={6} sm={4} md={3} key={trailer.id}>
+                    <CardActionArea
+                      onClick={() => setSelectedTrailerUrl(trailer.data.max)}
+                      sx={{
+                        borderRadius: 1,
+                        overflow: 'hidden',
+                        border: selectedTrailerUrl === trailer.data.max ? `2px solid ${C.primary}` : `1px solid ${C.border}`,
+                        boxShadow: selectedTrailerUrl === trailer.data.max ? `0 0 10px ${C.primary}` : 'none'
+                      }}
+                    >
+                      <CardMedia
+                        component="img"
+                        height="100"
+                        image={trailer.preview}
+                        alt={trailer.name}
+                        sx={{
+                          filter: selectedTrailerUrl === trailer.data.max ? 'saturate(1)' : 'saturate(0.5)',
+                          transition: 'filter 0.3s'
+                        }}
+                      />
+                    </CardActionArea>
+                  </Grid>
+                ))}
+              </Grid>
+            </Box>
+          )}
+
+          {/* Cas où RAWG ne renvoie rien */}
+          {!game.trailers || game.trailers.length === 0 ? (
+            <Typography variant="body1" sx={{ color: C.textDim, textAlign: 'center', py: 4, fontFamily: "'Rajdhani', sans-serif", fontStyle: 'italic' }}>
+              Aucune bande annonce disponible pour ce jeu sur RAWG.
+            </Typography>
+          ) : null}
+
+        </DialogContent>
+
+        <DialogActions sx={{ p: 1.5, borderTop: `1px solid ${C.border}` }}>
+          <Button onClick={() => setIsTrailerModalOpen(false)} sx={{ color: C.primary, fontFamily: "'Rajdhani', sans-serif", fontWeight: 700 }}>
+            FERMER LE LECTEUR
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Modale d'évaluation (Inchangée) */}
       <Dialog
         open={isReviewModalOpen}
         onClose={() => setIsReviewModalOpen(false)}
@@ -451,7 +597,6 @@ export default function GameDetailsPage() {
             variant="contained"
             disabled={!rating}
             onClick={async () => {
-              // 1. Débogage dans la console
               console.log("Tentative d'envoi. Données :", { game, rating, reviewText });
 
               if (!game) {
@@ -478,17 +623,16 @@ export default function GameDetailsPage() {
                     'Authorization': `Bearer ${token}`
                   },
                   body: JSON.stringify({
-                    // 2. On envoie les deux formats pour être sûr que le backend trouve ce qu'il cherche
-                    game_id: game.id, 
-                    gameId: game.id,  
+                    game_id: game.id,
+                    gameId: game.id,
                     rating: rating,
                     comment: reviewText
                   })
                 });
 
                 if (response.ok) {
-                  const newReviewData = await response.json(); 
-                  
+                  const newReviewData = await response.json();
+
                   const newReview = {
                     id: newReviewData.id,
                     rating: newReviewData.rating,
@@ -504,7 +648,7 @@ export default function GameDetailsPage() {
                 } else {
                   const errorData = await response.json();
                   console.error("Erreur backend:", errorData);
-                  alert(`Erreur lors de la publication: ${errorData.message || response.statusText}`); 
+                  alert(`Erreur lors de la publication: ${errorData.message || response.statusText}`);
                 }
               } catch (error) {
                 console.error("Erreur réseau :", error);
