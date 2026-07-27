@@ -8,6 +8,7 @@ import newsRoutes from './routes/newsRoutes';
 import pool from './config/db'; 
 import { getGameReviews, addReview } from './controllers/reviewController'; 
 import { authMiddleware } from './middlewares/authMiddleware'; 
+
 dotenv.config();
 
 const app = express();
@@ -24,21 +25,68 @@ app.get('/', (req: Request, res: Response) => {
 });
 
 // =====================================================================
-// ROUTE : Obtenir la liste des jeux (tendances/à la une)
+// ROUTE : Obtenir la liste des jeux (Catalogue + Recommandations)
 // =====================================================================
 app.get('/api/games', async (req: Request, res: Response): Promise<any> => {
     try {
         const RAWG_KEY = process.env.RAWG_API_KEY;
         if (!RAWG_KEY) return res.status(500).json({ error: "Clé RAWG manquante." });
 
-        const today = new Date().toISOString().split('T')[0];
-        const futureDate = new Date();
-        futureDate.setFullYear(futureDate.getFullYear() + 1);
-        const nextYear = futureDate.toISOString().split('T')[0];
+        const requestedGenre = req.query.genre as string;
 
-        const url = `https://api.rawg.io/api/games?key=${RAWG_KEY}&dates=${today},${nextYear}&ordering=-added&page_size=10`;
-        const response = await axios.get(url);
-        return res.json(response.data);
+        // Dictionnaire de correspondance FR -> Slug RAWG
+        const rawgGenreSlugs: { [key: string]: string } = {
+          'Course': 'racing',
+          'Action': 'action',
+          'RPG': 'role-playing-games-rpg',
+          'Aventure': 'adventure',
+          'Tir': 'shooter',
+          'Sport': 'sports',
+          'Réflexion': 'puzzle',
+          'Stratégie': 'strategy',
+          'Combat': 'fighting'
+        };
+
+        const genreTranslations: { [key: string]: string } = {
+          'Racing': 'Course', 'Action': 'Action', 'RPG': 'RPG',
+          'Adventure': 'Aventure', 'Shooter': 'Tir', 'Sports': 'Sport',
+          'Puzzle': 'Réflexion', 'Strategy': 'Stratégie', 'Fighting': 'Combat'
+        };
+
+        // URLs de base (Page 1 + Page 2)
+        let urlPage1 = `https://api.rawg.io/api/games?key=${RAWG_KEY}&page_size=40&page=1`;
+        let urlPage2 = `https://api.rawg.io/api/games?key=${RAWG_KEY}&page_size=40&page=2`;
+
+        // Si l'utilisateur a sélectionné un genre spécifique
+        if (requestedGenre && requestedGenre !== 'Tous' && rawgGenreSlugs[requestedGenre]) {
+          const slug = rawgGenreSlugs[requestedGenre];
+          urlPage1 += `&genres=${slug}`;
+          urlPage2 += `&genres=${slug}`;
+        }
+
+        // On lance 2 appels en parallèle pour récupérer 80 jeux d'un coup !
+        const [res1, res2] = await Promise.all([
+          axios.get(urlPage1).catch(() => ({ data: { results: [] } })),
+          axios.get(urlPage2).catch(() => ({ data: { results: [] } }))
+        ]);
+
+        const rawGames = [...(res1.data.results || []), ...(res2.data.results || [])];
+
+        const formattedGames = rawGames.map((game: any) => {
+          const rawGenre = game.genres && game.genres.length > 0 ? game.genres[0].name : 'Autre';
+          const translatedGenre = genreTranslations[rawGenre] || rawGenre;
+
+          return {
+            id: game.id,
+            title: game.name,
+            genre: requestedGenre && requestedGenre !== 'Tous' ? requestedGenre : translatedGenre,
+            image_url: game.background_image || 'https://via.placeholder.com/400x200?text=SANS+IMAGE',
+            release_date: game.released // <-- Ajouté pour transmettre la date au frontend
+          };
+        });
+
+        return res.json(formattedGames);
+
     } catch (error: any) {
         console.error("❌ Erreur RAWG liste jeux :", error.message);
         return res.status(500).json({ error: "Impossible de récupérer la liste des jeux." });
@@ -101,7 +149,7 @@ app.get('/api/games/:id/movies', async (req: Request, res: Response): Promise<an
 });
 
 // =====================================================================
-// 💬 ASSIGNATION DES ROUTES VERS TON CONTROLLER PROPRE
+// ASSIGNATION DES ROUTES VERS TON CONTROLLER PROPRE
 // =====================================================================
 app.get('/api/games/:gameId/reviews', getGameReviews); 
 app.post('/api/games/reviews', authMiddleware, addReview); 

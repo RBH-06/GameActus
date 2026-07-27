@@ -14,7 +14,7 @@ interface NewsArticle {
   title: string;
   excerpt: string;
   image_url: string; 
-  date: string; // La date arrive déjà formatée en français depuis le backend
+  date: string; 
   source: string;
   source_url: string;
 }
